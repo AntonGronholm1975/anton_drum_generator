@@ -67,6 +67,9 @@ train with a personal-sized dataset on a single GPU.
 - ✅ [Automatic drum transcription](docs/transcription.md) — per-piece onset detection
   (madmom CNN) + relative velocity estimation, producing symbolic hit events (JSON) and
   an optional MIDI preview, is implemented and tested (`drumgen transcribe`).
+- ✅ [Guitar/backing-track feature extraction](docs/guitar_features.md) — mel-
+  spectrogram, chroma, onset envelope, and tempo/beat grid extraction is implemented
+  and tested (`drumgen extract-features`).
 - 🚧 Everything else — see `docs/` as it is built out, and the project todo list for
   current progress.
 

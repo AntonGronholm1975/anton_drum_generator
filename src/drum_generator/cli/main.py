@@ -40,6 +40,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     transcribe.add_arguments(transcribe_parser)
 
+    from drum_generator.cli import extract_features
+
+    extract_features_parser = subparsers.add_parser(
+        "extract-features",
+        help="Extract conditioning features (mel/chroma/onsets/tempo) from a backing track.",
+    )
+    extract_features.add_arguments(extract_features_parser)
+
     return parser
 
 
@@ -69,6 +77,12 @@ def app() -> None:
         from drum_generator.cli import transcribe
 
         transcribe.run(args)
+        return
+
+    if args.command == "extract-features":
+        from drum_generator.cli import extract_features
+
+        extract_features.run(args)
         return
 
     parser.print_help()
