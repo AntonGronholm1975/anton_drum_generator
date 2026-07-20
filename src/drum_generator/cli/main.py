@@ -63,6 +63,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     train_cli.add_arguments(train_parser)
 
+    from drum_generator.cli import pipeline as pipeline_cli
+
+    pipeline_parser = subparsers.add_parser(
+        "pipeline",
+        help="Run every raw recording through the full pipeline "
+        "(separate -> split-drums -> transcribe + extract-features -> build-dataset).",
+    )
+    pipeline_cli.add_arguments(pipeline_parser)
+
     return parser
 
 
@@ -110,6 +119,12 @@ def app() -> None:
         from drum_generator.cli import train as train_cli
 
         train_cli.run(args)
+        return
+
+    if args.command == "pipeline":
+        from drum_generator.cli import pipeline as pipeline_cli
+
+        pipeline_cli.run(args)
         return
 
     parser.print_help()

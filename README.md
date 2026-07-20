@@ -77,6 +77,10 @@ train with a personal-sized dataset on a single GPU.
   per-drum-piece hit-strength rolls, plus the training loop (`drumgen train`).
   Verified end-to-end on the single available song; meaningful training needs more
   songs (currently in progress).
+- ✅ [Full batch pipeline](docs/pipeline.md) — a single `drumgen pipeline` command
+  ties every stage together (separate → split-drums → transcribe + extract-features
+  → build-dataset) with resumable/skip-if-exists behavior and per-song error
+  isolation, for processing many raw recordings at once.
 - 🚧 Everything else — see `docs/` as it is built out, and the project todo list for
   current progress.
 
