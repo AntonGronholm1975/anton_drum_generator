@@ -94,6 +94,12 @@ train with a personal-sized dataset on a single GPU.
   pattern (real or generated) using any session's sample library — completing the
   "generate a drum part, choose which session's drum sound to render it with"
   goal end-to-end. Verified on real data.
+- ✅ [End-to-end usage walkthrough](docs/usage.md) — the full path from raw
+  recording to a generated, re-sounded drum track, in one place, with real
+  commands. Verified end-to-end: generated a pattern from one song's guitar
+  track, then rendered it with two *different* bands' sample libraries to
+  confirm the drum pattern (style) and drum sound (timbre) are fully decoupled,
+  as originally designed.
 - 🚧 Everything else — see `docs/` as it is built out, and the project todo list for
   current progress.
 
