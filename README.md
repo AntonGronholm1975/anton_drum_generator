@@ -70,6 +70,9 @@ train with a personal-sized dataset on a single GPU.
 - ✅ [Guitar/backing-track feature extraction](docs/guitar_features.md) — mel-
   spectrogram, chroma, onset envelope, and tempo/beat grid extraction is implemented
   and tested (`drumgen extract-features`).
+- ✅ [Dataset manifest](docs/dataset_manifest.md) — scans extracted features +
+  transcriptions into a manifest CSV with a deterministic train/val/test split
+  (`drumgen build-dataset`).
 - 🚧 Everything else — see `docs/` as it is built out, and the project todo list for
   current progress.
 

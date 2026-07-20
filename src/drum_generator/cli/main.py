@@ -48,6 +48,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     extract_features.add_arguments(extract_features_parser)
 
+    from drum_generator.cli import build_dataset
+
+    build_dataset_parser = subparsers.add_parser(
+        "build-dataset",
+        help="Build a dataset manifest (train/val/test) from extracted features + transcriptions.",
+    )
+    build_dataset.add_arguments(build_dataset_parser)
+
     return parser
 
 
@@ -83,6 +91,12 @@ def app() -> None:
         from drum_generator.cli import extract_features
 
         extract_features.run(args)
+        return
+
+    if args.command == "build-dataset":
+        from drum_generator.cli import build_dataset
+
+        build_dataset.run(args)
         return
 
     parser.print_help()
