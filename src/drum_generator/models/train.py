@@ -165,10 +165,24 @@ def _make_loader(
 
 def load_model(checkpoint_path: Path, device: str | None = None) -> DrumCNN:
     """Load a `DrumCNN` from a checkpoint saved by `train_model`."""
+    model, _metadata = load_model_with_metadata(checkpoint_path, device=device)
+    return model
+
+
+def load_model_with_metadata(
+    checkpoint_path: Path, device: str | None = None
+) -> tuple[DrumCNN, dict]:
+    """Load a `DrumCNN` plus its saved metadata (pieces, frame_rate, window_frames, ...).
+
+    Useful for inference (see `drum_generator.models.generate`), which needs to know
+    which drum piece each output channel corresponds to and the model's expected
+    frame rate.
+    """
     device = device or ("cuda" if torch.cuda.is_available() else "cpu")
     checkpoint = torch.load(Path(checkpoint_path), map_location=device)
     model = DrumCNN(in_channels=checkpoint["in_channels"], n_pieces=checkpoint["n_pieces"])
     model.load_state_dict(checkpoint["model_state_dict"])
     model.to(device)
     model.eval()
-    return model
+    metadata = {k: v for k, v in checkpoint.items() if k != "model_state_dict"}
+    return model, metadata

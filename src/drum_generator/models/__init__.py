@@ -9,7 +9,18 @@ from drum_generator.models.dataset import (
     input_channels_for,
     normalize_features,
 )
-from drum_generator.models.train import EpochResult, TrainingHistory, load_model, train_model
+from drum_generator.models.generate import (
+    DEFAULT_MIN_GAP_SECONDS,
+    DEFAULT_THRESHOLD,
+    generate_transcription,
+)
+from drum_generator.models.train import (
+    EpochResult,
+    TrainingHistory,
+    load_model,
+    load_model_with_metadata,
+    train_model,
+)
 
 __all__ = [
     "DrumCNN",
@@ -21,6 +32,10 @@ __all__ = [
     "DEFAULT_WINDOW_SECONDS",
     "train_model",
     "load_model",
+    "load_model_with_metadata",
     "TrainingHistory",
     "EpochResult",
+    "generate_transcription",
+    "DEFAULT_THRESHOLD",
+    "DEFAULT_MIN_GAP_SECONDS",
 ]

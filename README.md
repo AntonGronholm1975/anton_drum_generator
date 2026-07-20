@@ -87,6 +87,13 @@ train with a personal-sized dataset on a single GPU.
 - ✅ First real CNN training run — with the full dataset now available, retrained
   the baseline (30 epochs, batch size 8): train_loss=0.0192, val_loss=0.0198. A
   first working sanity-check baseline, not yet a tuned/evaluated final model.
+- ✅ [Generation + sample-based resynthesis](docs/resynth.md) — `drumgen generate`
+  runs the trained CNN on new guitar features to produce a symbolic drum pattern;
+  `drumgen build-sample-library` extracts a velocity-layered bank of real one-shot
+  drum samples from a chosen recording session; `drumgen render` renders any
+  pattern (real or generated) using any session's sample library — completing the
+  "generate a drum part, choose which session's drum sound to render it with"
+  goal end-to-end. Verified on real data.
 - 🚧 Everything else — see `docs/` as it is built out, and the project todo list for
   current progress.
 

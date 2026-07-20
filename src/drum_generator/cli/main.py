@@ -72,6 +72,30 @@ def build_parser() -> argparse.ArgumentParser:
     )
     pipeline_cli.add_arguments(pipeline_parser)
 
+    from drum_generator.cli import generate as generate_cli
+
+    generate_parser = subparsers.add_parser(
+        "generate",
+        help="Generate a new symbolic drum pattern from guitar features using a trained model.",
+    )
+    generate_cli.add_arguments(generate_parser)
+
+    from drum_generator.cli import build_sample_library
+
+    build_sample_library_parser = subparsers.add_parser(
+        "build-sample-library",
+        help="Extract a velocity-layered bank of real one-shot drum samples from a session.",
+    )
+    build_sample_library.add_arguments(build_sample_library_parser)
+
+    from drum_generator.cli import render as render_cli
+
+    render_parser = subparsers.add_parser(
+        "render",
+        help="Render a symbolic drum transcription to audio using a chosen sample library.",
+    )
+    render_cli.add_arguments(render_parser)
+
     return parser
 
 
@@ -125,6 +149,24 @@ def app() -> None:
         from drum_generator.cli import pipeline as pipeline_cli
 
         pipeline_cli.run(args)
+        return
+
+    if args.command == "generate":
+        from drum_generator.cli import generate as generate_cli
+
+        generate_cli.run(args)
+        return
+
+    if args.command == "build-sample-library":
+        from drum_generator.cli import build_sample_library
+
+        build_sample_library.run(args)
+        return
+
+    if args.command == "render":
+        from drum_generator.cli import render as render_cli
+
+        render_cli.run(args)
         return
 
     parser.print_help()
