@@ -10,7 +10,7 @@ from drum_generator.separation import DEFAULT_MODEL_NAME, InstrumentSeparator
 
 logger = logging.getLogger(__name__)
 
-AUDIO_EXTENSIONS = {".wav", ".flac", ".aif", ".aiff", ".mp3", ".ogg", ".m4a"}
+AUDIO_EXTENSIONS = {".wav", ".flac", ".aif", ".aiff", ".mp3", ".ogg", ".m4a", ".wma"}
 
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:

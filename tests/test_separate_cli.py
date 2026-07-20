@@ -32,6 +32,17 @@ def test_discover_audio_files_directory_filters_by_extension(tmp_path: Path) -> 
     assert found == sorted([tmp_path / "song1.wav", tmp_path / "song2.flac", sub / "song3.mp3"])
 
 
+def test_discover_audio_files_includes_wma(tmp_path: Path) -> None:
+    # Windows Media Audio files (e.g. from older recording sessions) are decoded fine by
+    # demucs' ffmpeg-based AudioFile loader, so they should be discovered like any other
+    # supported format rather than silently skipped.
+    (tmp_path / "song1.wma").write_bytes(b"fake")
+
+    found = discover_audio_files(tmp_path)
+
+    assert found == [tmp_path / "song1.wma"]
+
+
 def test_discover_audio_files_empty_directory(tmp_path: Path) -> None:
     assert discover_audio_files(tmp_path) == []
 
