@@ -80,7 +80,13 @@ train with a personal-sized dataset on a single GPU.
 - ✅ [Full batch pipeline](docs/pipeline.md) — a single `drumgen pipeline` command
   ties every stage together (separate → split-drums → transcribe + extract-features
   → build-dataset) with resumable/skip-if-exists behavior and per-song error
-  isolation, for processing many raw recordings at once.
+  isolation, for processing many raw recordings at once. Verified on the full real
+  dataset: 211 tracks across 7 bands/13 albums processed with zero failures
+  (~27GB intermediate data), producing a 210-entry manifest (130 train / 68 val /
+  12 test).
+- ✅ First real CNN training run — with the full dataset now available, retrained
+  the baseline (30 epochs, batch size 8): train_loss=0.0192, val_loss=0.0198. A
+  first working sanity-check baseline, not yet a tuned/evaluated final model.
 - 🚧 Everything else — see `docs/` as it is built out, and the project todo list for
   current progress.
 
