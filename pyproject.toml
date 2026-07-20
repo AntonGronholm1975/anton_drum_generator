@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "drum-generator"
+version = "0.1.0"
+description = "Generate Anton's drum style from backing tracks, with session-selectable drum sound resynthesis."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Anton Gronholm" }]
+
+# Core dependencies are pinned in environment.yml (conda), which is the source of truth
+# for this project since it manages the CUDA-enabled PyTorch build and native audio deps
+# (ffmpeg, libsndfile). This file exists so `src/drum_generator` is pip-installable
+# (`pip install -e .`) inside the `drumgen` conda environment for editable development.
+dependencies = []
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[project.scripts]
+drumgen = "drum_generator.cli.main:app"

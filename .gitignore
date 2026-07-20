@@ -1,0 +1,46 @@
+# Audio / data — never commit real recordings or generated artifacts
+data/*
+!data/*/
+!data/*/.gitkeep
+*.wav
+*.mp3
+*.flac
+*.aiff
+*.aif
+*.ogg
+
+# Model checkpoints / large binaries
+*.ckpt
+*.pt
+*.pth
+*.onnx
+checkpoints/
+runs/
+wandb/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# Conda / env
+*.env
+.env
+
+# Jupyter
+.ipynb_checkpoints/
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+*.swp

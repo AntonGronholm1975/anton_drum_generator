@@ -1,0 +1,95 @@
+# Anton Drum Generator
+
+Train a model that learns **Anton's** drumming style from real multi-track recordings, and
+generates new drum parts for a given guitar (or other backing instrument) track — while
+letting you choose *which recording session's* drum sound (kick/snare/hat/tom/cymbal timbre)
+to render the result with.
+
+This is not a raw audio-to-audio GAN. It is a **symbolic transcription + conditioned
+generation + sample-based resynthesis** pipeline:
+
+```
+mixed stereo recording
+       │
+       ▼
+ ┌───────────────┐   Demucs (pretrained)
+ │  separation    │──────────────────────▶ drums / bass / vocals / guitar+other stems
+ └───────────────┘
+       │
+       ▼
+ ┌───────────────┐
+ │ drum sub-split │──▶ kick / snare / hi-hat / toms / cymbals stems
+ └───────────────┘
+       │
+       ▼
+ ┌───────────────┐
+ │ transcription  │──▶ symbolic hit events (onset time + velocity per drum piece)  = LABEL
+ │   (ADT)        │
+ └───────────────┘
+
+ guitar/other stem
+       │
+       ▼
+ ┌───────────────┐
+ │   features     │──▶ mel-spec / chroma / onset envelope / tempo grid              = INPUT
+ └───────────────┘
+
+  INPUT + LABEL, across many songs/sessions
+       │
+       ▼
+ ┌───────────────┐
+ │  CNN model     │──▶ learns guitar features → drum pattern (Anton's "style")
+ └───────────────┘
+       │
+       ▼ (new guitar track, at inference time)
+ ┌───────────────┐
+ │  CNN model     │──▶ generated drum pattern (symbolic)
+ └───────────────┘
+       │
+       ▼  + chosen recording session's real drum samples ("sound")
+ ┌───────────────┐
+ │   resynth      │──▶ final generated drum audio
+ └───────────────┘
+```
+
+Why this design instead of a raw audio GAN? Separating **style** (the CNN-generated pattern)
+from **sound** (the audio samples used to render it) is exactly what makes "recreate my
+drumming, but with the drum sound from Studio X" possible, and it is far more tractable to
+train with a personal-sized dataset on a single GPU.
+
+## Status
+
+Early scaffolding stage — see [`docs/`](docs/) for architecture, dataset, model, and usage
+details as they are built out, and the project todo list for current progress.
+
+## Repository layout
+
+```
+src/drum_generator/
+  separation/     # Demucs-based instrument + drum sub-stem separation
+  transcription/  # Automatic Drum Transcription (audio -> symbolic hit events)
+  features/       # Feature extraction for backing-track conditioning (guitar, etc.)
+  dataset/        # Dataset manifest building, train/val/test splitting
+  models/         # CNN architectures + training loops (PyTorch)
+  resynth/        # Session-selectable sample library + pattern-to-audio rendering
+  cli/            # Command-line entry points tying the pipeline stages together
+tests/            # Unit / integration tests
+docs/             # Architecture, dataset, model, and usage documentation
+notebooks/        # Exploratory analysis / listening checks
+data/             # Gitignored — raw & processed audio, never committed
+```
+
+## Setup
+
+A dedicated conda environment (`drumgen`) is used to keep dependencies isolated:
+
+```bash
+conda env create -f environment.yml
+conda activate drumgen
+```
+
+See [`docs/usage.md`](docs/usage.md) for the full pipeline walkthrough once available.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

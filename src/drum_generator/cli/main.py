@@ -1,0 +1,35 @@
+"""Command-line entry point for the drum_generator pipeline.
+
+This is a placeholder scaffold. Subcommands (separate, transcribe, extract-features,
+build-dataset, train, generate) will be added as each pipeline stage is implemented.
+"""
+from __future__ import annotations
+
+import argparse
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="drumgen",
+        description="Anton Drum Generator pipeline CLI (work in progress).",
+    )
+    subparsers = parser.add_subparsers(dest="command")
+    subparsers.add_parser("version", help="Print the drum_generator version.")
+    return parser
+
+
+def app() -> None:
+    parser = build_parser()
+    args = parser.parse_args()
+
+    if args.command == "version":
+        from drum_generator import __version__
+
+        print(__version__)
+        return
+
+    parser.print_help()
+
+
+if __name__ == "__main__":
+    app()
