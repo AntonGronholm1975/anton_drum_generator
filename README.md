@@ -61,6 +61,9 @@ train with a personal-sized dataset on a single GPU.
 
 - ✅ [Instrument separation](docs/separation.md) — Demucs-based stem splitting (drums/
   bass/vocals/guitar/other/piano) is implemented and tested (`drumgen separate`).
+- ✅ [Drum sub-stem splitting](docs/drum_substems.md) — drumsep-based kick/snare/
+  cymbals/toms splitting of the `drums` stem is implemented and tested
+  (`drumgen split-drums`). Note: hi-hat is folded into `cymbals` (model limitation).
 - 🚧 Everything else — see `docs/` as it is built out, and the project todo list for
   current progress.
 

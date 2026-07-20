@@ -60,6 +60,5 @@ one `<stem>.wav` per requested stem.
 ## What's next
 
 The `drums` stem this module produces is itself a mix of kick/snare/hi-hat/toms/
-cymbals. The next pipeline stage (`drum_generator.separation` drum sub-stem splitter,
-not yet implemented) will split it further so the transcription stage can work
-per-drum-piece.
+cymbals. See [`docs/drum_substems.md`](drum_substems.md) for the next pipeline stage,
+which splits it further so the transcription stage can work per-drum-piece.

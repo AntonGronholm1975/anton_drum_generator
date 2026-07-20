@@ -23,6 +23,7 @@ dependencies:
       - torchaudio==2.6.0+cu126
       # Source separation
       - demucs
+      - gdown  # one-time download of the drumsep drum sub-stem checkpoint
       # Audio / MIR feature extraction & transcription tooling
       - librosa
       - soundfile

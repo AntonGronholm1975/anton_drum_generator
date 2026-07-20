@@ -14,9 +14,11 @@ data/*
 *.pt
 *.pth
 *.onnx
+*.th
 checkpoints/
 runs/
 wandb/
+models/
 
 # Python
 __pycache__/

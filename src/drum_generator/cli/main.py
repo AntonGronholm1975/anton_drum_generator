@@ -24,6 +24,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     separate.add_arguments(separate_parser)
 
+    from drum_generator.cli import split_drums
+
+    split_drums_parser = subparsers.add_parser(
+        "split-drums",
+        help="Split an isolated drum stem into kick/snare/cymbals/toms sub-stems.",
+    )
+    split_drums.add_arguments(split_drums_parser)
+
     return parser
 
 
@@ -41,6 +49,12 @@ def app() -> None:
         from drum_generator.cli import separate
 
         separate.run(args)
+        return
+
+    if args.command == "split-drums":
+        from drum_generator.cli import split_drums
+
+        split_drums.run(args)
         return
 
     parser.print_help()
