@@ -64,6 +64,9 @@ train with a personal-sized dataset on a single GPU.
 - ✅ [Drum sub-stem splitting](docs/drum_substems.md) — drumsep-based kick/snare/
   cymbals/toms splitting of the `drums` stem is implemented and tested
   (`drumgen split-drums`). Note: hi-hat is folded into `cymbals` (model limitation).
+- ✅ [Automatic drum transcription](docs/transcription.md) — per-piece onset detection
+  (madmom CNN) + relative velocity estimation, producing symbolic hit events (JSON) and
+  an optional MIDI preview, is implemented and tested (`drumgen transcribe`).
 - 🚧 Everything else — see `docs/` as it is built out, and the project todo list for
   current progress.
 

@@ -32,6 +32,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     split_drums.add_arguments(split_drums_parser)
 
+    from drum_generator.cli import transcribe
+
+    transcribe_parser = subparsers.add_parser(
+        "transcribe",
+        help="Transcribe drum-piece stems into symbolic hit events (onset + velocity).",
+    )
+    transcribe.add_arguments(transcribe_parser)
+
     return parser
 
 
@@ -55,6 +63,12 @@ def app() -> None:
         from drum_generator.cli import split_drums
 
         split_drums.run(args)
+        return
+
+    if args.command == "transcribe":
+        from drum_generator.cli import transcribe
+
+        transcribe.run(args)
         return
 
     parser.print_help()

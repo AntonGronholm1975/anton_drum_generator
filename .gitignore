@@ -1,7 +1,9 @@
-# Audio / data — never commit real recordings or generated artifacts
+# Audio / data — never commit real recordings or generated artifacts (of any kind,
+# not just audio — includes intermediate/processed outputs like transcriptions).
 data/*
 !data/*/
 !data/*/.gitkeep
+data/*/**
 *.wav
 *.mp3
 *.flac
