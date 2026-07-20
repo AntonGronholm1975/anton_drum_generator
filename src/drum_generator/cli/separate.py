@@ -56,6 +56,20 @@ def discover_audio_files(path: Path) -> list[Path]:
     )
 
 
+def track_output_dir(audio_path: Path, input_root: Path, output_dir: Path) -> Path:
+    """Build the output directory for one track, preserving band/album subfolders.
+
+    If `input_root` is a directory (e.g. `data/raw/`), the track's path relative to
+    it (e.g. `Skamflack/Hata sverige och svenskarna/song`) is mirrored under
+    `output_dir`, so tracks with the same filename in different bands/albums don't
+    collide and the band/album context is preserved downstream.
+    """
+    if input_root.is_dir():
+        relative = audio_path.relative_to(input_root).with_suffix("")
+        return output_dir / relative
+    return output_dir / audio_path.stem
+
+
 def run(args: argparse.Namespace) -> None:
     audio_files = discover_audio_files(args.input)
     if not audio_files:
@@ -65,7 +79,7 @@ def run(args: argparse.Namespace) -> None:
     separator = InstrumentSeparator(model_name=args.model, device=args.device)
 
     for audio_path in audio_files:
-        track_dir = args.output_dir / audio_path.stem
+        track_dir = track_output_dir(audio_path, args.input, args.output_dir)
         result = separator.separate(
             audio_path, track_dir, stems=args.stems, overwrite=args.overwrite
         )
