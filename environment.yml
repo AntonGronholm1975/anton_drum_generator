@@ -1,0 +1,45 @@
+name: drumgen
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - pip
+  - ffmpeg
+  - libsndfile
+  - numpy<2.0
+  - scipy
+  - pandas
+  - matplotlib
+  - jupyter
+  - pytest
+  - black
+  - ruff
+  - cython
+  - pip:
+      # PyTorch (CUDA 12.6 wheels — matches driver/toolkit already verified working on
+      # this machine's RTX 4080 in the existing `pytorch` conda env).
+      - --extra-index-url https://download.pytorch.org/whl/cu126
+      - torch==2.6.0+cu126
+      - torchaudio==2.6.0+cu126
+      # Source separation
+      - demucs
+      # Audio / MIR feature extraction & transcription tooling
+      - librosa
+      - soundfile
+      - mido
+      - pretty_midi
+      - pyloudnorm
+      - tqdm
+
+# Note: `madmom` (used for automatic drum transcription) is intentionally NOT listed
+# above and must be installed manually in two extra steps after creating this env,
+# because:
+#  1. Its legacy setup.py needs Cython/numpy pre-installed and built with
+#     --no-build-isolation (conda's `env create` pip integration can't express this).
+#  2. The latest PyPI release (0.16.1) is incompatible with Python 3.10+ (uses the
+#     long-removed `collections.MutableSequence`), so install straight from GitHub
+#     master instead, which has the fix.
+#
+#   conda activate drumgen
+#   pip install "setuptools<81"   # restores pkg_resources, needed by madmom at import time
+#   pip install --no-build-isolation "git+https://github.com/CPJKU/madmom.git"

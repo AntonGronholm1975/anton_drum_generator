@@ -84,11 +84,13 @@ data/             # Gitignored — raw & processed audio, never committed
 A dedicated conda environment (`drumgen`) is used to keep dependencies isolated:
 
 ```bash
-conda env create -f environment.yml
+./setup.sh
 conda activate drumgen
 ```
 
-See [`docs/usage.md`](docs/usage.md) for the full pipeline walkthrough once available.
+See [`docs/environment.md`](docs/environment.md) for details (including a couple of
+manual install quirks around `madmom`) and [`docs/usage.md`](docs/usage.md) for the full
+pipeline walkthrough once available.
 
 ## License
 
