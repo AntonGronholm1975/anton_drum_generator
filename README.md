@@ -59,8 +59,10 @@ train with a personal-sized dataset on a single GPU.
 
 ## Status
 
-Early scaffolding stage — see [`docs/`](docs/) for architecture, dataset, model, and usage
-details as they are built out, and the project todo list for current progress.
+- ✅ [Instrument separation](docs/separation.md) — Demucs-based stem splitting (drums/
+  bass/vocals/guitar/other/piano) is implemented and tested (`drumgen separate`).
+- 🚧 Everything else — see `docs/` as it is built out, and the project todo list for
+  current progress.
 
 ## Repository layout
 

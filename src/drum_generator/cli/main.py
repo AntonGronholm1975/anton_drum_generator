@@ -3,6 +3,7 @@
 This is a placeholder scaffold. Subcommands (separate, transcribe, extract-features,
 build-dataset, train, generate) will be added as each pipeline stage is implemented.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -15,6 +16,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     subparsers = parser.add_subparsers(dest="command")
     subparsers.add_parser("version", help="Print the drum_generator version.")
+
+    from drum_generator.cli import separate
+
+    separate_parser = subparsers.add_parser(
+        "separate", help="Split mixed recordings into per-instrument stems (Demucs)."
+    )
+    separate.add_arguments(separate_parser)
+
     return parser
 
 
@@ -26,6 +35,12 @@ def app() -> None:
         from drum_generator import __version__
 
         print(__version__)
+        return
+
+    if args.command == "separate":
+        from drum_generator.cli import separate
+
+        separate.run(args)
         return
 
     parser.print_help()
