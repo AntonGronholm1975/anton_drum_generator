@@ -73,6 +73,10 @@ train with a personal-sized dataset on a single GPU.
 - ✅ [Dataset manifest](docs/dataset_manifest.md) — scans extracted features +
   transcriptions into a manifest CSV with a deterministic train/val/test split
   (`drumgen build-dataset`).
+- ✅ [CNN baseline model](docs/model.md) — dilated 1D-CNN mapping guitar features →
+  per-drum-piece hit-strength rolls, plus the training loop (`drumgen train`).
+  Verified end-to-end on the single available song; meaningful training needs more
+  songs (currently in progress).
 - 🚧 Everything else — see `docs/` as it is built out, and the project todo list for
   current progress.
 

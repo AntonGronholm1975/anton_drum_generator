@@ -20,7 +20,7 @@ data/*/**
 checkpoints/
 runs/
 wandb/
-models/
+/models/
 
 # Python
 __pycache__/

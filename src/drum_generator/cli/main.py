@@ -56,6 +56,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     build_dataset.add_arguments(build_dataset_parser)
 
+    from drum_generator.cli import train as train_cli
+
+    train_parser = subparsers.add_parser(
+        "train", help="Train the CNN baseline model (guitar features -> drum piano-roll)."
+    )
+    train_cli.add_arguments(train_parser)
+
     return parser
 
 
@@ -97,6 +104,12 @@ def app() -> None:
         from drum_generator.cli import build_dataset
 
         build_dataset.run(args)
+        return
+
+    if args.command == "train":
+        from drum_generator.cli import train as train_cli
+
+        train_cli.run(args)
         return
 
     parser.print_help()
