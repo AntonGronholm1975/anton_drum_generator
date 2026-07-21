@@ -1,9 +1,17 @@
 # Anton Drum Generator
 
-Train a model that learns **Anton's** drumming style from real multi-track recordings, and
-generates new drum parts for a given guitar (or other backing instrument) track — while
-letting you choose *which recording session's* drum sound (kick/snare/hat/tom/cymbal timbre)
-to render the result with.
+**Primary goal:** given the guitar (or other backing instrument) tracks of a brand
+new song, generate a full drum part that sounds like **Anton actually played it** —
+both the pattern/style *and* the drum sound/timbre should be recognizably his,
+trained from his own real multi-track recordings with various bands over the years.
+
+Being able to pick *which recording session's* drum sound (kick/snare/hat/tom/cymbal
+timbre) to render the result with is a **nice-to-have flexibility**, not the main
+requirement — by default, generated drums should just sound like Anton on drums,
+using his own real samples. (This is naturally what the pipeline already does if you
+render with a sample library built from one of Anton's own sessions — the
+session-selection feature described below is an extra option on top of that, not a
+prerequisite.)
 
 This is not a raw audio-to-audio GAN. It is a **symbolic transcription + conditioned
 generation + sample-based resynthesis** pipeline:
@@ -52,12 +60,21 @@ mixed stereo recording
  └───────────────┘
 ```
 
-Why this design instead of a raw audio GAN? Separating **style** (the CNN-generated pattern)
-from **sound** (the audio samples used to render it) is exactly what makes "recreate my
-drumming, but with the drum sound from Studio X" possible, and it is far more tractable to
-train with a personal-sized dataset on a single GPU.
+Why this design instead of a raw audio GAN? Separating **style** (the CNN-generated
+pattern) from **sound** (the audio samples used to render it) is far more tractable
+to train with a personal-sized dataset on a single GPU than a raw audio model would
+be — and as a side effect, it also happens to make "recreate my drumming, but with
+the drum sound from Studio X" possible if you ever want that. But the primary
+purpose of the split is tractability, not the session-picking feature itself: by
+default, rendering with a sample library built from one of Anton's own sessions is
+exactly "generate drums that sound like Anton played them."
 
 ## Status
+
+> 📌 **New to this project, or picking it up in a fresh chat session?** Read
+> [docs/project_status.md](docs/project_status.md) first — it's a living
+> hand-off note covering the clarified primary goal, current state, and what
+> matters most to work on next.
 
 - ✅ [Instrument separation](docs/separation.md) — Demucs-based stem splitting (drums/
   bass/vocals/guitar/other/piano) is implemented and tested (`drumgen separate`).
