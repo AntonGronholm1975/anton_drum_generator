@@ -27,6 +27,8 @@ def test_add_arguments_defaults() -> None:
     assert args.grad_clip == DEFAULT_GRAD_CLIP
     assert args.lr_patience == DEFAULT_LR_PATIENCE
     assert args.early_stopping_patience is None
+    assert args.per_piece_balance is True
+    assert args.history_path is None
 
 
 def test_add_arguments_overrides() -> None:
@@ -57,6 +59,9 @@ def test_add_arguments_overrides() -> None:
             "3",
             "--early-stopping-patience",
             "7",
+            "--no-per-piece-balance",
+            "--history-path",
+            "history/run1",
         ]
     )
 
@@ -70,3 +75,5 @@ def test_add_arguments_overrides() -> None:
     assert args.grad_clip == 2.0
     assert args.lr_patience == 3
     assert args.early_stopping_patience == 7
+    assert args.per_piece_balance is False
+    assert args.history_path == Path("history/run1")

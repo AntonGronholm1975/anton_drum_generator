@@ -8,6 +8,8 @@ fallback behavior for the current 1-song reality).
 
 from __future__ import annotations
 
+import csv
+import json
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -41,7 +43,7 @@ class TrainingHistory:
 
 
 def _weighted_mse_loss(
-    prediction: torch.Tensor, target: torch.Tensor, pos_weight: float
+    prediction: torch.Tensor, target: torch.Tensor, pos_weight: torch.Tensor | float
 ) -> torch.Tensor:
     """MSE loss with per-frame weighting that upweights hit frames.
 
@@ -51,9 +53,48 @@ def _weighted_mse_loss(
     (see docs/model.md's known-limitations note). Frames closer to a real hit
     (`target` closer to 1) get a weight approaching `pos_weight`; silent frames
     (`target` == 0) keep weight 1.
+
+    `pos_weight` may be a scalar (same boost for every piece) or a tensor
+    broadcastable against `target`'s piece dimension -- e.g. shape
+    ``(1, n_pieces, 1)`` -- to give rarer/quieter pieces (cymbals, toms) a bigger
+    boost than more common/louder ones (kick, snare); see
+    `_compute_piece_weight_scale`.
     """
     weight = 1.0 + (pos_weight - 1.0) * target
     return (weight * (prediction - target) ** 2).mean()
+
+
+def _compute_piece_weight_scale(
+    train_entries: list[DatasetEntry], pieces: tuple[str, ...]
+) -> torch.Tensor:
+    """Per-piece loss-weight multiplier that corrects for real-data hit imbalance.
+
+    Real drumming has far more kick/snare hits (and at higher velocity) than
+    cymbal/hi-hat hits (see docs/model.md) -- both the raw hit *count* and the
+    *velocity* used to build the soft target roll bias plain per-frame weighting
+    towards kick/snare, so cymbals/toms end up under-represented in generated
+    output even with a flat `--pos-weight`. This scans the training split's real
+    transcriptions (cheap -- just the small `transcription.json` files, not full
+    feature arrays) and returns a per-piece scale (mean 1.0 across present pieces,
+    clipped to [0.5, 4.0] for stability) so rarer pieces get proportionally more
+    weight in the loss.
+    """
+    counts = {piece: 0 for piece in pieces}
+    for entry in train_entries:
+        hits = json.loads(Path(entry.transcription_path).read_text())["hits"]
+        for hit in hits:
+            if hit["piece"] in counts:
+                counts[hit["piece"]] += 1
+
+    present_counts = [c for c in counts.values() if c > 0]
+    if not present_counts:
+        return torch.ones(len(pieces))
+
+    mean_count = sum(present_counts) / len(present_counts)
+    scale = torch.tensor(
+        [mean_count / counts[piece] if counts[piece] > 0 else 1.0 for piece in pieces]
+    )
+    return scale.clamp(min=0.5, max=4.0)
 
 
 def _run_epoch(
@@ -61,7 +102,7 @@ def _run_epoch(
     loader: DataLoader,
     device: str,
     optimizer: torch.optim.Optimizer | None,
-    pos_weight: float,
+    pos_weight: torch.Tensor | float,
     grad_clip: float | None,
 ) -> float:
     training = optimizer is not None
@@ -106,6 +147,8 @@ def train_model(
     grad_clip: float | None = DEFAULT_GRAD_CLIP,
     lr_patience: int | None = DEFAULT_LR_PATIENCE,
     early_stopping_patience: int | None = None,
+    per_piece_balance: bool = True,
+    history_path: Path | None = None,
 ) -> TrainingHistory:
     """Train `DrumCNN` on the manifest's `train` split, tracking `val` loss if present.
 
@@ -122,6 +165,16 @@ def train_model(
             before stopping training early (``None`` disables early stopping;
             ignored if there is no validation split). The checkpoint saved is
             always the best-val-loss one seen so far, not necessarily the last.
+        per_piece_balance: if True (default), additionally scale `pos_weight` per
+            drum piece based on how under-represented that piece's real hits are
+            in the training split (see `_compute_piece_weight_scale`) -- real data
+            has far fewer/quieter cymbal and tom hits than kick/snare, which
+            otherwise makes generated patterns nearly cymbal-free even with a flat
+            `pos_weight`.
+        history_path: if given, write a `<history_path>.csv` (per-epoch train/val
+            loss) and `<history_path>.png` (loss curve plot) alongside the
+            checkpoint, so training progress can be inspected/plotted afterwards
+            (e.g. from PyCharm) without re-parsing log files.
     """
     torch.manual_seed(seed)
 
@@ -162,6 +215,16 @@ def train_model(
             optimizer, mode="min", factor=0.5, patience=lr_patience
         )
 
+    if per_piece_balance:
+        piece_scale = _compute_piece_weight_scale(train_entries, pieces).to(device)
+        effective_pos_weight = 1.0 + (pos_weight - 1.0) * piece_scale.view(1, -1, 1)
+        logger.info(
+            "per-piece loss weight scale: %s",
+            {piece: round(float(scale), 2) for piece, scale in zip(pieces, piece_scale)},
+        )
+    else:
+        effective_pos_weight = pos_weight
+
     best_val_loss = float("inf")
     best_state_dict = None
     epochs_without_improvement = 0
@@ -169,10 +232,22 @@ def train_model(
     history = TrainingHistory()
     for epoch in range(epochs):
         train_loss = _run_epoch(
-            model, train_loader, device, optimizer, pos_weight=pos_weight, grad_clip=grad_clip
+            model,
+            train_loader,
+            device,
+            optimizer,
+            pos_weight=effective_pos_weight,
+            grad_clip=grad_clip,
         )
         val_loss = (
-            _run_epoch(model, val_loader, device, optimizer=None, pos_weight=pos_weight, grad_clip=None)
+            _run_epoch(
+                model,
+                val_loader,
+                device,
+                optimizer=None,
+                pos_weight=effective_pos_weight,
+                grad_clip=None,
+            )
             if val_loader is not None
             else None
         )
@@ -224,7 +299,56 @@ def train_model(
         checkpoint_path,
     )
 
+    if history_path is not None:
+        _save_history(history, Path(history_path))
+
     return history
+
+
+def _save_history(history: TrainingHistory, history_path: Path) -> None:
+    """Write `<history_path>.csv` (per-epoch losses) and `<history_path>.png` (a
+    train/val loss curve plot) so training progress can be inspected/plotted
+    afterwards -- e.g. opened in PyCharm's own plot viewer, Excel, or any other
+    tool, without needing to re-parse log output.
+    """
+    history_path.parent.mkdir(parents=True, exist_ok=True)
+    csv_path = history_path.with_suffix(".csv")
+    with csv_path.open("w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["epoch", "train_loss", "val_loss"])
+        for result in history.epochs:
+            writer.writerow(
+                [result.epoch, result.train_loss, result.val_loss if result.val_loss is not None else ""]
+            )
+    logger.info("wrote training history CSV -> %s", csv_path)
+
+    try:
+        import matplotlib
+
+        matplotlib.use("Agg")  # headless-safe backend; no display needed
+        import matplotlib.pyplot as plt
+    except ImportError:
+        logger.warning("matplotlib not available -- skipping loss curve plot (%s.csv was still written)", history_path)
+        return
+
+    epochs = [r.epoch + 1 for r in history.epochs]
+    train_losses = [r.train_loss for r in history.epochs]
+    val_losses = [r.val_loss for r in history.epochs]
+
+    fig, ax = plt.subplots(figsize=(8, 5))
+    ax.plot(epochs, train_losses, label="train_loss")
+    if any(v is not None for v in val_losses):
+        ax.plot(epochs, val_losses, label="val_loss")
+    ax.set_xlabel("epoch")
+    ax.set_ylabel("loss")
+    ax.set_title("Training loss")
+    ax.legend()
+    ax.grid(alpha=0.3)
+
+    png_path = history_path.with_suffix(".png")
+    fig.savefig(png_path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    logger.info("wrote training loss plot -> %s", png_path)
 
 
 def _make_loader(

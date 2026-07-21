@@ -60,3 +60,19 @@ def test_generate_transcription_hits_are_sorted_by_time() -> None:
 
     times = [hit.time for hit in transcription.hits]
     assert times == sorted(times)
+
+
+def test_generate_transcription_accepts_per_piece_threshold_dict() -> None:
+    features = _make_features(n_frames=100)
+    in_channels = features.mel_spectrogram.shape[0] + features.chroma.shape[0] + 1
+    model = DrumCNN(in_channels=in_channels, n_pieces=4, channels=8, num_blocks=2)
+    pieces = ("kick", "snare", "cymbals", "toms")
+
+    # Effectively disable every piece except cymbals (threshold=1.01 > max possible
+    # sigmoid output) to confirm only cymbals hits come through.
+    per_piece_threshold = {"kick": 1.01, "snare": 1.01, "cymbals": 0.0, "toms": 1.01}
+    transcription = generate_transcription(
+        model, features, pieces=pieces, threshold=per_piece_threshold, device="cpu"
+    )
+
+    assert all(hit.piece == "cymbals" for hit in transcription.hits)

@@ -27,7 +27,7 @@ def generate_transcription(
     model: DrumCNN,
     features: GuitarFeatures,
     pieces: tuple[str, ...],
-    threshold: float = DEFAULT_THRESHOLD,
+    threshold: float | dict[str, float] = DEFAULT_THRESHOLD,
     min_gap_seconds: float = DEFAULT_MIN_GAP_SECONDS,
     device: str | None = None,
 ) -> DrumTranscription:
@@ -40,7 +40,14 @@ def generate_transcription(
             needed at inference time).
         pieces: drum piece names for each of the model's output channels, in order
             (from the checkpoint's saved metadata -- see `load_model_with_metadata`).
-        threshold: minimum predicted hit-strength (0-1) to be considered a hit.
+        threshold: minimum predicted hit-strength (0-1) to be considered a hit. Either
+            a single float used for every piece, or a ``{piece: threshold}`` dict for
+            per-piece thresholds -- useful because different pieces' predicted
+            hit-strength ranges aren't directly comparable (e.g. cymbals/hi-hats tend
+            to have a much more compressed output range than kick/snare -- see
+            docs/model.md's known-limitations note -- so a single global threshold
+            tuned for kick/snare can end up filtering out almost all cymbal hits).
+            Pieces not present in the dict fall back to `DEFAULT_THRESHOLD`.
         min_gap_seconds: minimum separation between two consecutive detected hits of
             the *same* piece (avoids multiple detections on one wide peak).
         device: torch device to run inference on (default: model's current device).
@@ -67,8 +74,9 @@ def generate_transcription(
 
     hits: list[DrumHit] = []
     for piece_index, piece in enumerate(pieces):
+        piece_threshold = threshold.get(piece, DEFAULT_THRESHOLD) if isinstance(threshold, dict) else threshold
         roll = prediction[piece_index]
-        peak_indices, _properties = find_peaks(roll, height=threshold, distance=min_gap_frames)
+        peak_indices, _properties = find_peaks(roll, height=piece_threshold, distance=min_gap_frames)
         for frame in peak_indices:
             hits.append(
                 DrumHit(piece=piece, time=float(frame / frame_rate), velocity=float(roll[frame]))

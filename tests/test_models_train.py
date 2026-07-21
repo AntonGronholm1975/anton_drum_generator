@@ -135,6 +135,7 @@ def test_train_model_pos_weight_changes_loss_value(tmp_path: Path) -> None:
         device="cpu",
         seed=0,
         pos_weight=1.0,
+        per_piece_balance=False,
     )
     history_high = train_model(
         manifest_path,
@@ -145,7 +146,63 @@ def test_train_model_pos_weight_changes_loss_value(tmp_path: Path) -> None:
         device="cpu",
         seed=0,
         pos_weight=20.0,
+        per_piece_balance=False,
     )
 
     # Same data/model/seed, different pos_weight -> different weighted loss values.
     assert history_low.epochs[0].train_loss != history_high.epochs[0].train_loss
+
+
+def test_train_model_writes_history_csv_and_plot(tmp_path: Path) -> None:
+    entry = _write_song(tmp_path, "BandA", "Album1", "song1", n_frames=100, split="train")
+    manifest_path = tmp_path / "manifest.csv"
+    save_manifest([entry], manifest_path)
+
+    history_path = tmp_path / "history" / "run1"
+    train_model(
+        manifest_path,
+        tmp_path / "model.pt",
+        epochs=2,
+        batch_size=1,
+        window_seconds=0.5,
+        device="cpu",
+        history_path=history_path,
+    )
+
+    csv_path = history_path.with_suffix(".csv")
+    png_path = history_path.with_suffix(".png")
+    assert csv_path.exists()
+    assert png_path.exists()
+
+    rows = csv_path.read_text().strip().splitlines()
+    assert rows[0] == "epoch,train_loss,val_loss"
+    assert len(rows) == 3  # header + 2 epochs
+
+
+def test_compute_piece_weight_scale_upweights_rarer_pieces(tmp_path: Path) -> None:
+    from drum_generator.models.train import _compute_piece_weight_scale
+
+    song_dir = tmp_path / "song1" / "drums"
+    song_dir.mkdir(parents=True)
+    # kick hit 10x more often than cymbals in this fake transcription.
+    hits = [{"piece": "kick", "time": i * 0.1, "velocity": 0.7} for i in range(20)]
+    hits += [{"piece": "cymbals", "time": i * 0.1, "velocity": 0.3} for i in range(2)]
+    transcription_path = song_dir / "transcription.json"
+    transcription_path.write_text(json.dumps({"source_stems": {}, "hits": hits}))
+
+    entry = DatasetEntry(
+        band="BandA",
+        album="Album1",
+        song="song1",
+        guitar_features_path="unused.npz",
+        transcription_path=str(transcription_path),
+        duration=2.0,
+        tempo=120.0,
+        num_hits=len(hits),
+        split="train",
+    )
+
+    scale = _compute_piece_weight_scale([entry], ("kick", "snare", "cymbals", "toms"))
+    kick_index, cymbals_index = 0, 2
+    # Cymbals are rarer in this fake data -> should get a bigger weight scale than kick.
+    assert scale[cymbals_index] > scale[kick_index]

@@ -57,6 +57,22 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
         help="Epochs without val_loss improvement before stopping early "
         "(default: disabled -- train for the full --epochs).",
     )
+    parser.add_argument(
+        "--no-per-piece-balance",
+        dest="per_piece_balance",
+        action="store_false",
+        help="Disable the additional per-drum-piece loss weighting (see docs/model.md) "
+        "that upweights under-represented pieces (typically cymbals/toms) beyond the "
+        "flat --pos-weight boost. Enabled by default.",
+    )
+    parser.add_argument(
+        "--history-path",
+        type=Path,
+        default=None,
+        help="If given, write '<history-path>.csv' (per-epoch losses) and "
+        "'<history-path>.png' (a loss-curve plot) after training -- e.g. "
+        "--history-path models/checkpoints/baseline_v4 (default: not written).",
+    )
 
 
 def run(args: argparse.Namespace) -> None:
@@ -73,6 +89,8 @@ def run(args: argparse.Namespace) -> None:
         grad_clip=args.grad_clip if args.grad_clip > 0 else None,
         lr_patience=args.lr_patience if args.lr_patience > 0 else None,
         early_stopping_patience=args.early_stopping_patience,
+        per_piece_balance=args.per_piece_balance,
+        history_path=args.history_path,
     )
 
     final = history.epochs[-1]

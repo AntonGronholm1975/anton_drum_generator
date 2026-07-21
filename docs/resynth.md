@@ -37,12 +37,23 @@ convolutional, so inference runs on the whole song at once — no fixed-size win
 like during training.
 
 ```bash
-drumgen generate data/processed/.../guitar.npz models/checkpoints/baseline_v3.pt \
+drumgen generate data/processed/.../guitar.npz models/checkpoints/baseline_v4.pt \
   generated_transcription.json [--threshold 0.4] [--min-gap-seconds 0.05] [--midi]
 ```
 
-- `--threshold`: minimum predicted hit-strength (0-1) to count as a hit. Higher =
-  fewer, more confident hits.
+- `--threshold`: default minimum predicted hit-strength (0-1) to count as a hit for
+  any piece not overridden below. Higher = fewer, more confident hits.
+- `--piece-threshold PIECE=THRESHOLD` (repeatable): override the threshold for one
+  specific drum piece, e.g. `--piece-threshold cymbals=0.15`. Useful because
+  cymbals/hi-hats tend to have a more compressed predicted-confidence range than
+  kick/snare (see [docs/model.md](model.md)'s known-limitations section) -- a
+  single global threshold tuned for kick/snare density can end up filtering out
+  almost all cymbal hits. Example that gave a much more balanced-sounding pattern
+  in practice:
+  ```bash
+  drumgen generate guitar.npz models/checkpoints/baseline_v4.pt out.json \
+    --threshold 0.35 --piece-threshold cymbals=0.15 --piece-threshold toms=0.25
+  ```
 - `--min-gap-seconds`: minimum time between two detected hits of the *same* piece,
   so one wide peak isn't double-counted.
 
@@ -88,7 +99,7 @@ library (sound) are fully decoupled.
 ## Verified end-to-end
 
 Using the real dataset: `drumgen generate` on a real song's guitar features +
-`models/checkpoints/baseline_v3.pt` produced a valid transcription; a sample library
+`models/checkpoints/baseline_v4.pt` produced a valid transcription; a sample library
 was built from that same session's drum sub-stems (3 velocity layers × 4 pieces);
 `drumgen render` produced a valid stereo `.wav` from both the generated pattern and,
 as a sanity check, the session's own real transcription (no clipping, correct

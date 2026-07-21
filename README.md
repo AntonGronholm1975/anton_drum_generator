@@ -96,6 +96,17 @@ train with a personal-sized dataset on a single GPU.
   target) — generated patterns are now comparable in density to real transcriptions
   using the CLI's default threshold, instead of needing an artificially low one.
   See [docs/model.md](docs/model.md) for details.
+- ✅ Per-piece loss balancing + per-piece generation thresholds — real drumming has
+  far fewer/quieter cymbal and tom hits than kick/snare, so a single flat
+  `--pos-weight` still left generated patterns nearly cymbal-free. Added automatic
+  per-piece loss weight scaling (`baseline_v4.pt`: kick x0.7, snare x0.8, cymbals
+  x1.33, toms x1.75) plus a `drumgen generate --piece-threshold PIECE=THRESHOLD`
+  option to independently tune each piece's detection threshold. Together these
+  brought "the War"'s generated cymbal count from 84/1220 hits (~7%) up to
+  307/1194 (~26%, close to the real ~22% cymbal share of that dataset). Training
+  now also supports `--history-path` (writes a loss-curve `.csv` + `.png`) and can
+  be run/debugged directly from PyCharm (`src/drum_generator/cli/main.py` has a
+  runnable `__main__` guard) — see [docs/model.md](docs/model.md).
 - ✅ [Generation + sample-based resynthesis](docs/resynth.md) — `drumgen generate`
   runs the trained CNN on new guitar features to produce a symbolic drum pattern;
   `drumgen build-sample-library` extracts a velocity-layered bank of real one-shot

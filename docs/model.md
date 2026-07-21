@@ -69,7 +69,36 @@ drumgen train data/processed/manifest.csv models/checkpoints/baseline_v1.pt \
 Options: `--epochs` (20), `--batch-size` (4), `--window-seconds` (12.0), `--lr` (1e-3),
 `--device` (default: cuda if available, else cpu), `--seed` (42), `--pos-weight` (8.0),
 `--grad-clip` (5.0), `--lr-patience` (5), `--early-stopping-patience` (disabled by
-default).
+default), `--no-per-piece-balance` (disables the automatic per-piece loss weighting,
+enabled by default), `--history-path` (writes `<path>.csv` + `<path>.png` loss curves).
+
+### Running from PyCharm
+
+There's no separate GUI needed -- `src/drum_generator/cli/main.py` has a normal
+`if __name__ == "__main__":` guard, so you can run/debug it directly as a Python
+script from PyCharm, with full breakpoint/step-through support:
+
+1. **Interpreter**: Settings -> Project -> Python Interpreter -> Add Interpreter ->
+   Conda Environment -> Use existing environment -> pick `drumgen`
+   (`~/anaconda3/envs/drumgen`).
+2. **Run/Debug configuration**: Run -> Edit Configurations -> + -> Python.
+   - Script path: `src/drum_generator/cli/main.py`
+   - Parameters: e.g.
+     `train data/processed/manifest.csv models/checkpoints/baseline_v5.pt --epochs 150 --batch-size 16 --history-path models/checkpoints/baseline_v5`
+   - Working directory: the repo root (`anton_drum_generator/`).
+3. Run or Debug as normal -- epoch-by-epoch progress prints to PyCharm's Run panel
+   (logging is configured in `app()`), and you can set breakpoints anywhere in
+   `drum_generator.models.train` to inspect a batch/loss value mid-epoch.
+
+### Loss curves / graphs
+
+Pass `--history-path some/path/run1` to `drumgen train` (or the `history_path=`
+argument to `train_model()` directly) to get, alongside the checkpoint:
+
+- `some/path/run1.csv` -- one row per epoch (`epoch,train_loss,val_loss`), easy to
+  open in Excel/PyCharm's built-in CSV viewer or re-plot yourself.
+- `some/path/run1.png` -- a train/val loss-vs-epoch plot (matplotlib, headless-safe
+  `Agg` backend, so it works over SSH / without a display too).
 
 ### Python API
 
@@ -109,11 +138,60 @@ everywhere), this run used:
   overfitting for the full requested epoch budget or wasting compute in a fixed
   large epoch count.
 
+### Known limitation: cymbals/hi-hat are still under-represented in generated output
+
+Real recordings have far fewer, and quieter, cymbal/hi-hat hits than kick/snare
+(dataset-wide: kick 79k / snare 70k / toms 41k / cymbals 36k hits, with cymbals'
+*average velocity* also the lowest of the four pieces). A flat `--pos-weight` alone
+doesn't fully correct this, because the weighting is itself proportional to the
+target value -- a piece whose real hits have systematically lower velocity gets less
+of a weight boost even at the same hit count. `train_model` now (default-enabled,
+`--no-per-piece-balance` to disable) additionally scales `pos_weight` per piece
+based on that piece's real hit-count in the training split
+(`_compute_piece_weight_scale` in `train.py`), so cymbals/toms get proportionally
+more weight than kick/snare (in the `baseline_v4` run: kick x0.7, snare x0.8,
+cymbals x1.33, toms x1.75). This measurably improved cymbal representation (from
+needing to check ~14x fewer cymbal hits than kick at a fixed threshold, down to
+~5.5x), but did **not** fully equalize it -- cymbals' predicted-confidence range is
+still more compressed than kick/snare's (max ~0.38 vs ~0.7+).
+
+The practical workaround, until a better fix (e.g. per-piece output normalization in
+the model itself, or a proper focal loss) is implemented: use **per-piece generation
+thresholds** via `drumgen generate --piece-threshold cymbals=0.15` (repeatable,
+`PIECE=THRESHOLD`) instead of one global `--threshold` for every piece -- see
+[docs/resynth.md](resynth.md). This isn't a substitute for a genuinely better model,
+but it's an immediate, no-retraining lever to get a more balanced-sounding generated
+pattern today.
+
 This is still a first pass at hyperparameter tuning (no formal search over
 pos_weight/lr/window-size), and no listening-quality/musicality evaluation has been
 done -- but it directly fixes the previously-documented sparsity problem in
 generation, and is a meaningfully better checkpoint than the first real run, not
 just a differently-tuned one.
+
+### More training data
+
+The current checkpoint is trained on all real recordings available so far (222
+tracks / ~7 bands). More data is the single highest-leverage lever for improving
+generation quality (over further hyperparameter tuning on the same data). A couple
+of options if you don't have more multi-track studio recordings on hand:
+
+- **Live show videos/recordings**: technically usable (the pipeline's `separate`
+  step already decodes audio out of any ffmpeg-readable container, including
+  video, and doesn't care about the source), *but* expect meaningfully worse
+  separation/transcription quality: a single (often distant, phone-mic-quality)
+  recording of a live show mixes in crowd noise, room reverb, and PA bleed in ways
+  a multi-track studio recording doesn't -- Demucs' source separation and the ADT
+  transcription step were both effectively "trained"/tuned against studio-quality
+  stems, not live-audience recordings. Worth trying as a volume play (more data
+  usually helps even if individually noisier), but treat any live-recording-derived
+  training examples as lower-confidence than the studio recordings, and consider
+  visually/audibly spot-checking a few of their generated transcriptions before
+  fully trusting them the way we did with the "dårar och monster" duplicate-file
+  mixup earlier this project.
+- **More songs from bands/sessions already in the dataset**: safest option quality
+  -wise, since the recording setup/mic'ing is presumably consistent with what's
+  already been verified to work well.
 
 The rest of this section (below) describes the earlier 1-song smoke test, kept for
 context on how the initial implementation was verified before more data existed.
