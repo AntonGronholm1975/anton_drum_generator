@@ -6,7 +6,7 @@ import argparse
 from pathlib import Path
 
 from drum_generator.cli.train import add_arguments
-from drum_generator.models import DEFAULT_WINDOW_SECONDS
+from drum_generator.models import DEFAULT_GRAD_CLIP, DEFAULT_LR_PATIENCE, DEFAULT_POS_WEIGHT, DEFAULT_WINDOW_SECONDS
 
 
 def test_add_arguments_defaults() -> None:
@@ -23,6 +23,10 @@ def test_add_arguments_defaults() -> None:
     assert args.learning_rate == 1e-3
     assert args.device is None
     assert args.seed == 42
+    assert args.pos_weight == DEFAULT_POS_WEIGHT
+    assert args.grad_clip == DEFAULT_GRAD_CLIP
+    assert args.lr_patience == DEFAULT_LR_PATIENCE
+    assert args.early_stopping_patience is None
 
 
 def test_add_arguments_overrides() -> None:
@@ -45,6 +49,14 @@ def test_add_arguments_overrides() -> None:
             "cpu",
             "--seed",
             "1",
+            "--pos-weight",
+            "10.0",
+            "--grad-clip",
+            "2.0",
+            "--lr-patience",
+            "3",
+            "--early-stopping-patience",
+            "7",
         ]
     )
 
@@ -54,3 +66,7 @@ def test_add_arguments_overrides() -> None:
     assert args.learning_rate == 0.01
     assert args.device == "cpu"
     assert args.seed == 1
+    assert args.pos_weight == 10.0
+    assert args.grad_clip == 2.0
+    assert args.lr_patience == 3
+    assert args.early_stopping_patience == 7

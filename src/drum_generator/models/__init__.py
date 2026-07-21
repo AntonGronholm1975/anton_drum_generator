@@ -15,6 +15,9 @@ from drum_generator.models.generate import (
     generate_transcription,
 )
 from drum_generator.models.train import (
+    DEFAULT_GRAD_CLIP,
+    DEFAULT_LR_PATIENCE,
+    DEFAULT_POS_WEIGHT,
     EpochResult,
     TrainingHistory,
     load_model,
@@ -38,4 +41,7 @@ __all__ = [
     "generate_transcription",
     "DEFAULT_THRESHOLD",
     "DEFAULT_MIN_GAP_SECONDS",
+    "DEFAULT_POS_WEIGHT",
+    "DEFAULT_GRAD_CLIP",
+    "DEFAULT_LR_PATIENCE",
 ]

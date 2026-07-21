@@ -37,7 +37,7 @@ convolutional, so inference runs on the whole song at once — no fixed-size win
 like during training.
 
 ```bash
-drumgen generate data/processed/.../guitar.npz models/checkpoints/baseline_v2.pt \
+drumgen generate data/processed/.../guitar.npz models/checkpoints/baseline_v3.pt \
   generated_transcription.json [--threshold 0.4] [--min-gap-seconds 0.05] [--midi]
 ```
 
@@ -88,7 +88,7 @@ library (sound) are fully decoupled.
 ## Verified end-to-end
 
 Using the real dataset: `drumgen generate` on a real song's guitar features +
-`models/checkpoints/baseline_v2.pt` produced a valid transcription; a sample library
+`models/checkpoints/baseline_v3.pt` produced a valid transcription; a sample library
 was built from that same session's drum sub-stems (3 velocity layers × 4 pieces);
 `drumgen render` produced a valid stereo `.wav` from both the generated pattern and,
 as a sanity check, the session's own real transcription (no clipping, correct

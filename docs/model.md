@@ -67,7 +67,9 @@ drumgen train data/processed/manifest.csv models/checkpoints/baseline_v1.pt \
 ```
 
 Options: `--epochs` (20), `--batch-size` (4), `--window-seconds` (12.0), `--lr` (1e-3),
-`--device` (default: cuda if available, else cpu), `--seed` (42).
+`--device` (default: cuda if available, else cpu), `--seed` (42), `--pos-weight` (8.0),
+`--grad-clip` (5.0), `--lr-patience` (5), `--early-stopping-patience` (disabled by
+default).
 
 ### Python API
 
@@ -81,17 +83,41 @@ model = load_model("models/checkpoints/baseline_v1.pt")
 
 ## Known limitation: one song is not enough to actually learn anything
 
-Update (real dataset): with 211 tracks now processed (130 train / 68 val / 12 test,
-grouped by album), a real training run (30 epochs, batch size 8) converges with
-train_loss=0.0192 and val_loss=0.0198 — close together, i.e. no dramatic
-overfitting for this simple baseline. This is a first working baseline, not a
-tuned final model: no hyperparameter search, no data augmentation beyond random
-window cropping, and no listening-quality evaluation have been done yet. Treat
-`models/checkpoints/baseline_v2.pt` as a sanity-check checkpoint proving the
-whole pipeline learns *something*, not as a finished model.
+Update (real dataset, hyperparameter-tuned run): with 222 tracks processed (141 train /
+68 val / 12 test, grouped by album), a longer, tuned training run converges with
+train_loss=0.0409 and best val_loss=0.0644 (early-stopped at epoch 60/150 after 20
+epochs without improvement; the *best* validation-loss epoch's weights are the ones
+saved to the checkpoint, not necessarily the final epoch's). Compared to the first
+real run (30 epochs, plain MSE, train_loss=0.0192/val_loss=0.0198 -- deceptively low
+because unweighted MSE on a mostly-silent target rewards under-predicting
+everywhere), this run used:
+
+- **Class-imbalance-aware loss** (`--pos-weight 8.0`): drum hits are a small minority
+  of frames; plain MSE lets the model minimize loss by predicting near-zero hit
+  strength almost everywhere, which is exactly the sparsity problem observed in the
+  first real generation smoke test (39 hits generated vs. 1000+ real hits for the
+  same song). Upweighting hit frames in the loss fixed this -- the retrained model's
+  peak per-piece confidence roughly doubled (e.g. kick: ~0.46 -> ~0.68 max) and using
+  the CLI's *default* `--threshold 0.4` now produces a plausible hit count, instead
+  of needing an artificially low threshold as a workaround.
+- **Gradient clipping** (`--grad-clip 5.0`) and a **plateau LR scheduler**
+  (`--lr-patience 6`, halves the learning rate after 6 stagnant epochs) for training
+  stability over a much longer run.
+- **Best-checkpoint tracking + early stopping** (`--early-stopping-patience 20`):
+  the checkpoint saved is always the best validation-loss epoch's weights, and
+  training stops automatically once val_loss stops improving, rather than
+  overfitting for the full requested epoch budget or wasting compute in a fixed
+  large epoch count.
+
+This is still a first pass at hyperparameter tuning (no formal search over
+pos_weight/lr/window-size), and no listening-quality/musicality evaluation has been
+done -- but it directly fixes the previously-documented sparsity problem in
+generation, and is a meaningfully better checkpoint than the first real run, not
+just a differently-tuned one.
 
 The rest of this section (below) describes the earlier 1-song smoke test, kept for
 context on how the initial implementation was verified before more data existed.
+
 
 The model, dataset windowing, and training loop are fully implemented and verified
 end-to-end (real smoke test: 5 epochs on the single available song completes and

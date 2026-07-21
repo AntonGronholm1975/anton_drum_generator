@@ -89,3 +89,63 @@ def test_train_model_raises_if_no_train_split(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError):
         train_model(manifest_path, tmp_path / "model.pt", epochs=1, device="cpu")
+
+
+def test_train_model_saves_best_val_checkpoint_and_supports_early_stopping(tmp_path: Path) -> None:
+    train_entry = _write_song(tmp_path, "BandA", "Album1", "song1", n_frames=100, split="train")
+    val_entry = _write_song(tmp_path, "BandB", "Album1", "song2", n_frames=100, split="val")
+    manifest_path = tmp_path / "manifest.csv"
+    save_manifest([train_entry, val_entry], manifest_path)
+
+    checkpoint_path = tmp_path / "model.pt"
+    history = train_model(
+        manifest_path,
+        checkpoint_path,
+        epochs=6,
+        batch_size=1,
+        window_seconds=0.5,
+        device="cpu",
+        pos_weight=4.0,
+        grad_clip=1.0,
+        lr_patience=1,
+        early_stopping_patience=2,
+    )
+
+    # Early stopping may or may not trigger on this tiny/noisy dataset, but training
+    # should never run past the requested number of epochs and should always
+    # produce a loadable checkpoint.
+    assert len(history.epochs) <= 6
+    assert checkpoint_path.exists()
+
+    model = load_model(checkpoint_path, device="cpu")
+    assert model is not None
+
+
+def test_train_model_pos_weight_changes_loss_value(tmp_path: Path) -> None:
+    entry = _write_song(tmp_path, "BandA", "Album1", "song1", n_frames=100, split="train")
+    manifest_path = tmp_path / "manifest.csv"
+    save_manifest([entry], manifest_path)
+
+    history_low = train_model(
+        manifest_path,
+        tmp_path / "model_low.pt",
+        epochs=1,
+        batch_size=1,
+        window_seconds=0.5,
+        device="cpu",
+        seed=0,
+        pos_weight=1.0,
+    )
+    history_high = train_model(
+        manifest_path,
+        tmp_path / "model_high.pt",
+        epochs=1,
+        batch_size=1,
+        window_seconds=0.5,
+        device="cpu",
+        seed=0,
+        pos_weight=20.0,
+    )
+
+    # Same data/model/seed, different pos_weight -> different weighted loss values.
+    assert history_low.epochs[0].train_loss != history_high.epochs[0].train_loss

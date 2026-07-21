@@ -7,6 +7,7 @@ build-dataset, train, generate) will be added as each pipeline stage is implemen
 from __future__ import annotations
 
 import argparse
+import logging
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -100,6 +101,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def app() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+
     parser = build_parser()
     args = parser.parse_args()
 

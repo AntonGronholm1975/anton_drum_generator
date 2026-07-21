@@ -8,7 +8,13 @@ import argparse
 import logging
 from pathlib import Path
 
-from drum_generator.models import DEFAULT_WINDOW_SECONDS, train_model
+from drum_generator.models import (
+    DEFAULT_GRAD_CLIP,
+    DEFAULT_LR_PATIENCE,
+    DEFAULT_POS_WEIGHT,
+    DEFAULT_WINDOW_SECONDS,
+    train_model,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +30,33 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--lr", type=float, default=1e-3, dest="learning_rate")
     parser.add_argument("--device", default=None, help="Torch device (default: cuda if available, else cpu).")
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument(
+        "--pos-weight",
+        type=float,
+        default=DEFAULT_POS_WEIGHT,
+        help="How much to upweight hit frames vs. silence in the loss "
+        "(corrects class imbalance; default: %(default)s).",
+    )
+    parser.add_argument(
+        "--grad-clip",
+        type=float,
+        default=DEFAULT_GRAD_CLIP,
+        help="Max gradient norm, 0 to disable (default: %(default)s).",
+    )
+    parser.add_argument(
+        "--lr-patience",
+        type=int,
+        default=DEFAULT_LR_PATIENCE,
+        help="Epochs without val_loss improvement before halving the learning rate, "
+        "0 to disable (default: %(default)s).",
+    )
+    parser.add_argument(
+        "--early-stopping-patience",
+        type=int,
+        default=None,
+        help="Epochs without val_loss improvement before stopping early "
+        "(default: disabled -- train for the full --epochs).",
+    )
 
 
 def run(args: argparse.Namespace) -> None:
@@ -36,6 +69,10 @@ def run(args: argparse.Namespace) -> None:
         learning_rate=args.learning_rate,
         device=args.device,
         seed=args.seed,
+        pos_weight=args.pos_weight,
+        grad_clip=args.grad_clip if args.grad_clip > 0 else None,
+        lr_patience=args.lr_patience if args.lr_patience > 0 else None,
+        early_stopping_patience=args.early_stopping_patience,
     )
 
     final = history.epochs[-1]

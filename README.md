@@ -87,6 +87,15 @@ train with a personal-sized dataset on a single GPU.
 - ✅ First real CNN training run — with the full dataset now available, retrained
   the baseline (30 epochs, batch size 8): train_loss=0.0192, val_loss=0.0198. A
   first working sanity-check baseline, not yet a tuned/evaluated final model.
+- ✅ Hyperparameter-tuned retraining — added a class-imbalance-aware weighted loss
+  (`--pos-weight`), gradient clipping, an LR-plateau scheduler, best-checkpoint
+  tracking, and early stopping. Retrained on the full 222-track dataset: early
+  stopped at epoch 60/150, train_loss=0.0409, best val_loss=0.0644. This directly
+  fixed a real sparsity problem found during generation (the model was
+  systematically under-predicting hit-strength due to plain MSE on a mostly-silent
+  target) — generated patterns are now comparable in density to real transcriptions
+  using the CLI's default threshold, instead of needing an artificially low one.
+  See [docs/model.md](docs/model.md) for details.
 - ✅ [Generation + sample-based resynthesis](docs/resynth.md) — `drumgen generate`
   runs the trained CNN on new guitar features to produce a symbolic drum pattern;
   `drumgen build-sample-library` extracts a velocity-layered bank of real one-shot

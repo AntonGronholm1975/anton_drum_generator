@@ -23,6 +23,10 @@ from drum_generator.transcription import KNOWN_PIECES
 
 logger = logging.getLogger(__name__)
 
+DEFAULT_POS_WEIGHT = 8.0
+DEFAULT_GRAD_CLIP = 5.0
+DEFAULT_LR_PATIENCE = 5
+
 
 @dataclass
 class EpochResult:
@@ -36,12 +40,29 @@ class TrainingHistory:
     epochs: list[EpochResult] = field(default_factory=list)
 
 
+def _weighted_mse_loss(
+    prediction: torch.Tensor, target: torch.Tensor, pos_weight: float
+) -> torch.Tensor:
+    """MSE loss with per-frame weighting that upweights hit frames.
+
+    Drum hits are rare relative to the total number of frames (most frames have a
+    near-zero target), so plain unweighted MSE is dominated by the "silence" class
+    and the model learns to systematically underpredict hit-strength everywhere
+    (see docs/model.md's known-limitations note). Frames closer to a real hit
+    (`target` closer to 1) get a weight approaching `pos_weight`; silent frames
+    (`target` == 0) keep weight 1.
+    """
+    weight = 1.0 + (pos_weight - 1.0) * target
+    return (weight * (prediction - target) ** 2).mean()
+
+
 def _run_epoch(
     model: DrumCNN,
     loader: DataLoader,
-    criterion: torch.nn.Module,
     device: str,
     optimizer: torch.optim.Optimizer | None,
+    pos_weight: float,
+    grad_clip: float | None,
 ) -> float:
     training = optimizer is not None
     model.train(training)
@@ -55,11 +76,13 @@ def _run_epoch(
             target = target.to(device)
 
             prediction = model(x)
-            loss = criterion(prediction, target)
+            loss = _weighted_mse_loss(prediction, target, pos_weight)
 
             if training:
                 optimizer.zero_grad()
                 loss.backward()
+                if grad_clip is not None:
+                    torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
                 optimizer.step()
 
             batch_size = x.shape[0]
@@ -79,8 +102,27 @@ def train_model(
     device: str | None = None,
     seed: int = 42,
     pieces: tuple[str, ...] = KNOWN_PIECES,
+    pos_weight: float = DEFAULT_POS_WEIGHT,
+    grad_clip: float | None = DEFAULT_GRAD_CLIP,
+    lr_patience: int | None = DEFAULT_LR_PATIENCE,
+    early_stopping_patience: int | None = None,
 ) -> TrainingHistory:
-    """Train `DrumCNN` on the manifest's `train` split, tracking `val` loss if present."""
+    """Train `DrumCNN` on the manifest's `train` split, tracking `val` loss if present.
+
+    Args:
+        pos_weight: how much more heavily to weight hit frames vs. silent frames in
+            the loss (see `_weighted_mse_loss`) -- corrects the class imbalance that
+            otherwise makes the model systematically underpredict hit-strength.
+        grad_clip: max gradient norm (``None`` disables clipping). Helps stability
+            over longer training runs / with the higher-weighted loss above.
+        lr_patience: number of epochs without val-loss improvement before halving
+            the learning rate (``None`` disables the scheduler; ignored if there is
+            no validation split).
+        early_stopping_patience: number of epochs without val-loss improvement
+            before stopping training early (``None`` disables early stopping;
+            ignored if there is no validation split). The checkpoint saved is
+            always the best-val-loss one seen so far, not necessarily the last.
+    """
     torch.manual_seed(seed)
 
     entries = load_manifest(manifest_path)
@@ -114,13 +156,23 @@ def train_model(
     device = device or ("cuda" if torch.cuda.is_available() else "cpu")
     model = DrumCNN(in_channels=in_channels, n_pieces=len(pieces)).to(device)
     optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate)
-    criterion = torch.nn.MSELoss()
+    scheduler = None
+    if val_loader is not None and lr_patience is not None:
+        scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
+            optimizer, mode="min", factor=0.5, patience=lr_patience
+        )
+
+    best_val_loss = float("inf")
+    best_state_dict = None
+    epochs_without_improvement = 0
 
     history = TrainingHistory()
     for epoch in range(epochs):
-        train_loss = _run_epoch(model, train_loader, criterion, device, optimizer)
+        train_loss = _run_epoch(
+            model, train_loader, device, optimizer, pos_weight=pos_weight, grad_clip=grad_clip
+        )
         val_loss = (
-            _run_epoch(model, val_loader, criterion, device, optimizer=None)
+            _run_epoch(model, val_loader, device, optimizer=None, pos_weight=pos_weight, grad_clip=None)
             if val_loader is not None
             else None
         )
@@ -133,11 +185,36 @@ def train_model(
             f"{val_loss:.5f}" if val_loss is not None else "n/a",
         )
 
+        if val_loss is not None:
+            if scheduler is not None:
+                scheduler.step(val_loss)
+            if val_loss < best_val_loss:
+                best_val_loss = val_loss
+                best_state_dict = {k: v.clone() for k, v in model.state_dict().items()}
+                epochs_without_improvement = 0
+            else:
+                epochs_without_improvement += 1
+                if (
+                    early_stopping_patience is not None
+                    and epochs_without_improvement >= early_stopping_patience
+                ):
+                    logger.info(
+                        "early stopping at epoch %d/%d (no val_loss improvement for %d epochs)",
+                        epoch + 1,
+                        epochs,
+                        epochs_without_improvement,
+                    )
+                    break
+
+    # If we tracked a best validation checkpoint, save that instead of the final
+    # (possibly overfit) epoch's weights.
+    final_state_dict = best_state_dict if best_state_dict is not None else model.state_dict()
+
     checkpoint_path = Path(checkpoint_path)
     checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
     torch.save(
         {
-            "model_state_dict": model.state_dict(),
+            "model_state_dict": final_state_dict,
             "in_channels": in_channels,
             "n_pieces": len(pieces),
             "pieces": pieces,

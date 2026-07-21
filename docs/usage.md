@@ -32,7 +32,7 @@ drumgen pipeline data/raw data/interim data/processed data/processed/manifest.cs
 Then train the CNN baseline on the resulting manifest:
 
 ```bash
-drumgen train data/processed/manifest.csv models/checkpoints/baseline_v2.pt \
+drumgen train data/processed/manifest.csv models/checkpoints/baseline_v3.pt \
   --epochs 30 --batch-size 8
 ```
 
@@ -57,7 +57,7 @@ This produces `data/processed/new_song/guitar.npz`.
 
 ```bash
 drumgen generate data/processed/new_song/guitar.npz \
-  models/checkpoints/baseline_v2.pt \
+  models/checkpoints/baseline_v3.pt \
   data/processed/new_song/generated_transcription.json \
   --threshold 0.4 --min-gap-seconds 0.05
 ```
@@ -98,21 +98,22 @@ same generated pattern with a completely different recording session's drum soun
 ## End-to-end verification (real data, this session)
 
 All of the following were run for real, via the actual CLI (not just internal
-Python calls), using the trained `baseline_v2.pt` checkpoint and the real
-"Skamflack — Hata sverige och svenskarna — the War" session:
+Python calls), using the trained, hyperparameter-tuned `baseline_v3.pt` checkpoint
+and the real "Skamflack — Hata sverige och svenskarna — the War" session:
 
 ```bash
-drumgen generate ".../the War/guitar.npz" models/checkpoints/baseline_v2.pt \
-  /tmp/final_smoke/generated.json
-# -> Generated 40 hit(s)
+drumgen generate ".../the War/guitar.npz" models/checkpoints/baseline_v3.pt \
+  output/the_War/generated_transcription_v3.json --threshold 0.3
+# -> Generated 1378 hit(s)  (using the default/near-default threshold -- no
+#    longer needs an artificially low one, thanks to the pos-weight-tuned loss)
 
 drumgen build-sample-library ".../the War/drums" \
-  ".../the War/drums/transcription.json" /tmp/final_smoke/library
+  ".../the War/drums/transcription.json" output/the_War/sample_library
 # -> 3 velocity layers per piece (kick/snare/cymbals/toms)
 
-drumgen render /tmp/final_smoke/generated.json /tmp/final_smoke/library \
-  /tmp/final_smoke/rendered.wav
-# -> valid stereo wav, 188.06s, peak 0.645 (no clipping)
+drumgen render output/the_War/generated_transcription_v3.json \
+  output/the_War/sample_library output/the_War/generated_drums_v3.wav
+# -> valid stereo wav, 207.84s, peak 1.0 (normalized right at the clipping edge)
 ```
 
 Then, to specifically verify the style/sound decoupling that is the whole point of
